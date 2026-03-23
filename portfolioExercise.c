@@ -24,6 +24,45 @@
 #include "portfolioExercise_extra.h"        // Contains routines not essential to the assessment.
 
 
+typedef struct {
+    int tid;
+    int N;
+    int nThreads;
+    float **M;
+    float *u;
+    float *v;
+    float *partial_sums;
+} ThreadData;
+
+void* worker(void *arg)
+{
+    ThreadData *data = (ThreadData*) arg;
+
+    int tid = data->tid;
+    int N = data->N;
+    int nThreads = data->nThreads;
+
+    int rows_per_thread = N / nThreads;
+    int start = tid * rows_per_thread;
+    int end   = start + rows_per_thread;
+
+    for (int row = start; row < end; row++)
+    {
+        data->v[row] = 0.0f;
+        for (int col = 0; col < N; col++)
+            data->v[row] += data->M[row][col] * data->u[col];
+    }
+
+    float local_sum = 0.0f;
+    for (int i = start; i < end; i++)
+        local_sum += data->v[i] * data->v[i];
+
+    data->partial_sums[tid] = local_sum;
+
+    pthread_exit(NULL);
+}
+
+
 //
 // Main.
 //
@@ -59,6 +98,33 @@ int main( int argc, char **argv )
     // if( N<=12 ) displayProblem( N, M, u, v );
 
     // Step 2. The dot product of the vector v with itself.
+
+    pthread_t *threads = malloc(nThreads * sizeof(pthread_t));
+    ThreadData *threadData = malloc(nThreads * sizeof(ThreadData));
+    float *partial_sums = malloc(nThreads * sizeof(float));
+
+    for (int t = 0; t < nThreads; t++)
+    {
+        threadData[t].tid = t;
+        threadData[t].N = N;
+        threadData[t].nThreads = nThreads;
+        threadData[t].M = M;
+        threadData[t].u = u;
+        threadData[t].v = v;
+        threadData[t].partial_sums = partial_sums;
+
+        pthread_create(&threads[t], NULL, worker, &threadData[t]);
+    }
+
+    for (int t = 0; t < nThreads; t++)
+        pthread_join(threads[t], NULL);
+
+    for (int t = 0; t < nThreads; t++)
+        dotProduct += partial_sums[t];
+
+    free(threads);
+    free(threadData);
+    free(partial_sums);
 
     // DO NOT REMOVE OR MODIFY THIS PRINT STATEMENT AS IT IS REQUIRED BY THE ASSESSMENT.
     printf( "Result of parallel calculation: %f\n", dotProduct );

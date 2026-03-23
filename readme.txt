@@ -17,6 +17,6 @@ For the parallel speed-up S, please note that:
 
 No. Threads:   Mean time (average of 3 runs) in seconds:        Parallel speed-up, S:
 ============   =========================================        =====================
-1                                                                                                                 
-2                                                                                                          
-4                                                                                                                                
+1              0.00444                                           1.00
+2              0.00583                                           0.76
+4              0.00398                                           1.12                                                                                                                               
